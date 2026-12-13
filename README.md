@@ -23,18 +23,6 @@ covers the finetuning and inference side of that pipeline.
 └── README.md                    # you are here
 ```
 
-`checkpoints/` and `datasetv0/` aren't part of the repo (they're `.gitignore`d) —
-see [1.3](#13-get-the-pretrained-checkpoint) and [section 2](#2-training-data)
-for how to populate them locally.
-
-## Modules
-
-| Module | Description | Documentation | Status |
-|--------|-------------|---------------|--------|
-| **Data preparation** | Render multi-view articulation videos, part masks, and camera poses from PartNet-Mobility (SAPIEN) shapes. | [`src/dataset/`](src/dataset/) | Rendering scripts available (see [Known issues](#known-issues)) |
-| **Training** | Finetune the pretrained multi-view image checkpoint into a spatially-controllable multi-view video model. | [`finetune.py`](finetune.py) (`python finetune.py --help`) | Available |
-| **Inference** | Generate multi-view articulation videos from a finetuned checkpoint. | [`infer.py`](infer.py) (`python infer.py --help`) | Available |
-| **3D optimization** | Optimize an articulated 3D result from the generated videos. | — | Coming soon |
 
 ---
 
@@ -64,9 +52,7 @@ pip install -r requirements.txt
 `diffusers` is deliberately not in `requirements.txt` — this repo vendors its
 own customized fork at [`diffusers/`](diffusers/), which anything run from
 the repo root (`finetune.py`, `infer.py`) imports automatically instead of a
-pip-installed version. No separate install step is needed for it, but see
-[Known issues](#known-issues) for what that means if you ever move or copy
-these scripts elsewhere.
+pip-installed version. No separate install step is needed for it.
 
 ### 1.3 Get the pretrained checkpoint
 
@@ -91,8 +77,8 @@ below for the layout `finetune.py`/`infer.py` expect.
 ## 2. Training data
 
 Getting from raw PartNet-Mobility shapes to something `finetune.py`/`infer.py`
-can train on is currently two steps that don't yet connect automatically —
-see [Known issues](#known-issues) for the gap between them.
+can train on involves rendering multi-view articulation data and arranging it
+in the layout described below.
 
 ### 2.1 Render multi-view articulation data
 
@@ -187,38 +173,6 @@ Run `python infer.py --help` for the full option list (guidance scale,
 inference steps, resolution, seed, prompt override, ...).
 
 ---
-
-## Known issues
-
-- **`src/dataset/`'s render output doesn't match the layout `finetune.py`/`infer.py`
-  read.** `render_views.py` writes per-part views as plain indices
-  (`00`, `01`, ...) nested under a `render/<model_id>_<part_idx>_<joint>/`
-  folder (section [2.1](#21-render-multi-view-articulation-data)); training
-  expects azimuth-tagged, prefixed filenames directly under a shared
-  `videos/`/`masks`/`poses/` per shape (section
-  [2.2](#22-the-layout-finetunepyinferpy-actually-read)). There's currently
-  no script in this repo that bridges the two — you'd need to rename/move
-  `render_views.py`'s output into the section 2.2 layout yourself (or adapt
-  `src/data/dataset.py` to read the section 2.1 layout directly).
-- **No script organizes raw PartNet-Mobility shapes into `datasetv0/<Category>/<model_id>/`.**
-  `src/dataset/make_articulated_blend.py` expects that layout (with
-  `result.json`, `mobility_v2.json`, `textured_objs/`, `images/`) to already
-  exist; producing it from a raw PartNet-Mobility download is currently a
-  manual step.
-- **Part masks aren't rendered for most shapes in `datasetv0/` yet** — only
-  the `Door` category currently has them. `finetune.py`/`infer.py` skip any
-  shape missing masks (with a warning) and error out if a split ends up empty
-  after skipping.
-- **`diffusers/` at the repo root shadows any pip-installed `diffusers`.**
-  This is intentional (see [1.2](#12-install-dependencies)) — `diffusers/`
-  is a customized fork this repo depends on, not a stray vendored copy. It
-  in turn depends on `src/ip_adapter/` (`diffusers/models/attention_processor.py`
-  imports `SparseCausalAttentionProcessor` from it). If you copy
-  `finetune.py`/`infer.py` somewhere without both `diffusers/` and
-  `src/ip_adapter/` alongside them, `import diffusers` will fail.
-- `checkpoints/` and `datasetv0/` are intentionally untracked (`.gitignore`);
-  see [1.3](#13-get-the-pretrained-checkpoint) and
-  [section 2](#2-training-data) for how to populate them on a fresh clone.
 
 ## Citation
 
